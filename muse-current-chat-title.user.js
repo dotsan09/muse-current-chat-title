@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Muse 現在のチャット名を表示
 // @namespace    https://github.com/dotsan09/muse-current-chat-title
-// @version      1.1.5
+// @version      1.1.6
 // @description  Muse Web版で、現在のチャット名をブラウザタブと入力欄の真上に常時表示します。
 // @match        https://muse.ai/*
 // @match        https://*.muse.ai/*
@@ -21,7 +21,7 @@
   const ASSISTANT_NAME = 'Muse';
   const OVERLAY_ID = 'muse-current-chat-title-overlay';
   // v1.0.2: 誤検出した名前がURL対応表に焼き付いていたため、保存キーを切り替えて捨てる。
-  const STORAGE_KEY = 'muse-current-chat-title-map-v2';
+  const STORAGE_KEY = 'muse-current-chat-title-map-v3';
   // 以前の非表示状態を引き継がないよう、保存キーを切り替えて表示に戻す。
   const TOGGLE_KEY = 'muse-current-chat-title-overlay-visible-v2';
   const IGNORE_TEXTS = new Set([
@@ -102,7 +102,7 @@
       for (const link of root.querySelectorAll('a[href]')) {
         const title = cleanText(link.innerText || link.textContent);
         const id = idFromUrl(link.href);
-        if (!isUsableTitle(title) || !id) continue;
+        if (!isUsableTitle(title) || !isChatId(id)) continue;
         if (map[id] !== title) {
           map[id] = title;
           changed = true;
@@ -114,12 +114,33 @@
     return map;
   }
 
+  function isChatId(id) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '');
+  }
+
+  // 左上ヘッダーが「チャット」だけならメインチャット。
+  function headerShowsMainChat() {
+    for (const element of document.querySelectorAll('body *')) {
+      if (element.children.length > 2) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.top < 0 || rect.top > 72 || rect.left < 24 || rect.left > 300) continue;
+      if (rect.width < 24 || rect.width > 340 || rect.height < 14 || rect.height > 48) continue;
+      if (!isVisible(element)) continue;
+      if (cleanText(element.innerText || element.textContent) === 'チャット') return true;
+    }
+    return false;
+  }
+
+  function isMainChatPath() {
+    return /^\/(chat)?\/?$/.test(location.pathname);
+  }
+
   function titleFromCurrentUrl(map) {
     const id = idFromUrl(location.href);
     if (id && map[id]) return map[id];
 
     // メインチャットは URL にチャットIDが入らないことがある。
-    if (/^\/(chat)?\/?$/.test(location.pathname)) return 'メインチャット';
+    if (isMainChatPath()) return 'メインチャット';
     return '';
   }
 
@@ -149,8 +170,8 @@
     for (const element of document.querySelectorAll('body *')) {
       if (element.id === OVERLAY_ID || element.children.length > 2) continue;
       const rect = element.getBoundingClientRect();
-      if (rect.top < 0 || rect.top > 72 || rect.left < 24 || rect.left > 720) continue;
-      if (rect.width < 24 || rect.height < 14 || rect.height > 48) continue;
+      if (rect.top < 0 || rect.top > 72 || rect.left < 24 || rect.left > 300) continue;
+      if (rect.width < 24 || rect.width > 340 || rect.height < 14 || rect.height > 48) continue;
       if (!isVisible(element)) continue;
       const title = cleanText(element.innerText || element.textContent);
       if (!isUsableTitle(title) || title === ASSISTANT_NAME || title === 'Muse') continue;
@@ -164,7 +185,8 @@
     return pool[0].title;
   }
 
-  function titleFromSelectedElement() {
+  function titleFromSelectedElement(map) {
+    const known = knownTitles(map || {});
     const selectors = [
       '[aria-current="page"]',
       '[aria-current="true"]',
@@ -177,7 +199,7 @@
     for (const root of navigationRoots()) {
       for (const element of root.querySelectorAll(selectors)) {
         const title = cleanText(element.innerText || element.textContent);
-        if (isUsableTitle(title)) return title;
+        if (isUsableTitle(title) && (!known.size || known.has(title))) return title;
       }
     }
     return '';
@@ -368,7 +390,7 @@
     const overlay = ensureOverlay();
     const hasComposer = applyPosition(overlay);
     overlay.textContent = title;
-    overlay.title = `自家製 v1.1.5｜${title}`;
+    overlay.title = `自家製 v1.1.6｜${title}`;
     const show = overlayVisible && (hasComposer || title !== 'チャット名を検出中');
     overlay.style.display = show ? 'block' : 'none';
   }
@@ -382,17 +404,21 @@
       lastUrlId = urlId;
       currentTitle = '';
     }
+    if (isMainChatPath() || headerShowsMainChat()) {
+      render('メインチャット');
+      return;
+    }
     // 確度の高い順: ヘッダー表示 → URLと一致するサイドバーリンク → 保存済み対応表
     // → 選択中要素 → チャット一覧の推定。推定結果は対応表に焼き付けない。
     const verifiedTitle = titleFromHeader(map) || titleFromCurrentLink();
-    if (verifiedTitle && urlId && map[urlId] !== verifiedTitle) {
+    if (verifiedTitle && isChatId(urlId) && map[urlId] !== verifiedTitle) {
       map[urlId] = verifiedTitle;
       saveMap(map);
     }
     const title =
       verifiedTitle ||
       titleFromCurrentUrl(map) ||
-      titleFromSelectedElement() ||
+      titleFromSelectedElement(map) ||
       titleFromChatList(map) ||
       currentTitle;
     render(title);
@@ -442,7 +468,7 @@
     }
   });
 
-  console.log('[Muse current chat title] started v1.1.5');
+  console.log('[Muse current chat title] started v1.1.6');
   render('');
   update();
 })();
