@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Muse 現在のチャット名を表示
 // @namespace    https://github.com/dotsan09/muse-current-chat-title
-// @version      1.1.4
+// @version      1.1.5
 // @description  Muse Web版で、現在のチャット名をブラウザタブと入力欄の真上に常時表示します。
 // @match        https://muse.ai/*
 // @match        https://*.muse.ai/*
@@ -14,6 +14,9 @@
 
 (() => {
   'use strict';
+
+  // スペースなどの埋め込みフレーム内では表示しない。
+  if (window.top !== window.self) return;
 
   const ASSISTANT_NAME = 'Muse';
   const OVERLAY_ID = 'muse-current-chat-title-overlay';
@@ -339,15 +342,16 @@
         right: 'auto',
         transform: 'translateY(-50%)',
       });
-    } else {
-      Object.assign(overlay.style, {
-        top: 'auto',
-        bottom: '92px',
-        left: '64px',
-        right: 'auto',
-        transform: 'none',
-      });
+      return true;
     }
+    Object.assign(overlay.style, {
+      top: 'auto',
+      bottom: '92px',
+      left: '64px',
+      right: 'auto',
+      transform: 'none',
+    });
+    return false;
   }
 
   function render(title) {
@@ -362,10 +366,11 @@
     }
 
     const overlay = ensureOverlay();
-    applyPosition(overlay);
+    const hasComposer = applyPosition(overlay);
     overlay.textContent = title;
-    overlay.title = `自家製 v1.1.4｜${title}`;
-    overlay.style.display = overlayVisible ? 'block' : 'none';
+    overlay.title = `自家製 v1.1.5｜${title}`;
+    const show = overlayVisible && (hasComposer || title !== 'チャット名を検出中');
+    overlay.style.display = show ? 'block' : 'none';
   }
 
   function update() {
@@ -437,7 +442,7 @@
     }
   });
 
-  console.log('[Muse current chat title] started v1.1.4');
+  console.log('[Muse current chat title] started v1.1.5');
   render('');
   update();
 })();
