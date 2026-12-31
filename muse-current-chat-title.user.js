@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Muse 現在のチャット名を表示
 // @namespace    https://github.com/dotsan09/muse-current-chat-title
-// @version      1.1.6
+// @version      1.1.7
 // @description  Muse Web版で、現在のチャット名をブラウザタブと入力欄の真上に常時表示します。
 // @match        https://muse.ai/*
 // @match        https://*.muse.ai/*
@@ -389,8 +389,15 @@
 
     const overlay = ensureOverlay();
     const hasComposer = applyPosition(overlay);
-    overlay.textContent = title;
-    overlay.title = `自家製 v1.1.6｜${title}`;
+    // 部屋名の横に小さい版表示を添える（自動更新が届いたか一目で分かるように）。
+    overlay.textContent = '';
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = title;
+    const versionSpan = document.createElement('span');
+    versionSpan.textContent = 'v1.1.7';
+    Object.assign(versionSpan.style, { fontSize: '10px', opacity: '0.65', marginLeft: '6px' });
+    overlay.append(nameSpan, versionSpan);
+    overlay.title = `自家製 v1.1.7｜${title}`;
     const show = overlayVisible && (hasComposer || title !== 'チャット名を検出中');
     overlay.style.display = show ? 'block' : 'none';
   }
@@ -468,7 +475,7 @@
     }
   });
 
-  console.log('[Muse current chat title] started v1.1.6');
+  console.log('[Muse current chat title] started v1.1.7');
   render('');
   update();
 })();
