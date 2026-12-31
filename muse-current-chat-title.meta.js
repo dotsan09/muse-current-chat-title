@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Muse 現在のチャット名を表示
 // @namespace    https://github.com/dotsan09/muse-current-chat-title
-// @version      1.1.3
+// @version      1.1.4
 // @description  Muse Web版で、現在のチャット名をブラウザタブと入力欄の真上に常時表示します。
 // @match        https://muse.ai/*
 // @match        https://*.muse.ai/*
